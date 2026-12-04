@@ -1,6 +1,6 @@
 # Kikes MCP Server
 
-Servidor MCP local (stdio) con seis tools que llaman al servicio de Telegram de Kikes para enviar mensajes y documentos, y para consultar mensajes, usuarios y bots.
+Servidor MCP local (stdio) con diez tools que llaman al servicio de Telegram de Kikes para enviar mensajes, documentos y fotos, borrar envíos y consultar mensajes, usuarios y bots.
 
 ## Descarga
 
@@ -15,9 +15,9 @@ Antes de usar el conector debes aceptar los [Términos de uso](#términos-de-uso
 
 ## Términos de uso y acceso (EULA)
 
-**Versión 1.1 · 2026-12-02** (la 1.1 solo actualiza las referencias a las funciones del conector; las obligaciones del usuario no cambian)
+**Versión 1.2 · 2026-12-04** (las versiones 1.1 y 1.2 solo actualizan las referencias a las funciones del conector; las obligaciones del usuario no cambian)
 
-Este conector permite enviar mensajes y documentos a Telegram y consultar mensajes, usuarios y bots a través del servicio de Telegram de Kikes. **Solo funciona si la persona que lo usa acepta estos términos**, configurando la variable de entorno `KIKES_ACCEPT_EULA` en `true`. Si no está configurada, o tiene cualquier otro valor, el conector queda **bloqueado**: ninguna herramienta ejecuta acciones. Estos términos también se muestran en la descripción de cada tool y en las instrucciones que recibe el asistente.
+Este conector permite enviar mensajes, documentos y fotos a Telegram, borrar envíos y consultar mensajes, usuarios y bots a través del servicio de Telegram de Kikes. **Solo funciona si la persona que lo usa acepta estos términos**, configurando la variable de entorno `KIKES_ACCEPT_EULA` en `true`. Si no está configurada, o tiene cualquier otro valor, el conector queda **bloqueado**: ninguna herramienta ejecuta acciones. Estos términos también se muestran en la descripción de cada tool y en las instrucciones que recibe el asistente.
 
 ### 1. Aceptación
 
@@ -41,7 +41,7 @@ Este conector permite enviar mensajes y documentos a Telegram y consultar mensaj
 ### 4. Uso a través de asistentes de IA
 
 - Lo que un asistente (por ejemplo, Claude) ejecute con este conector se considera ejecutado por el usuario.
-- Los asistentes pueden equivocarse o ser manipulados (por ejemplo, por instrucciones ocultas en un documento). El usuario debe revisar lo que se va a enviar, y a quién, antes de autorizarlo.
+- Los asistentes pueden equivocarse o ser manipulados (por ejemplo, por instrucciones ocultas en un documento). El usuario debe revisar lo que se va a enviar o borrar, y a quién, antes de autorizarlo.
 
 ### 5. Usos prohibidos
 
@@ -79,18 +79,28 @@ Solo el valor `true` (sin distinguir mayúsculas) acepta los términos; `false`,
 
 | Nombre | Parámetros | Descripción |
 |---|---|---|
-| `send_telegram_message` | `bot_id`, `user_id`, `text` (1–4096 caracteres, **en formato HTML de Telegram**) | Envía un mensaje de texto a **un** usuario. |
+| `send_telegram_message` | `bot_id`, `user_id`, `text` (1–4096 caracteres, **HTML de Telegram**) | Envía un mensaje de texto a **un** usuario. |
 | `send_telegram_message_to_bot_users` | `bot_id`, `text` (HTML de Telegram), `confirm` (debe ser `true`) | **Envío masivo:** el mismo mensaje a todos los usuarios con acceso al bot. |
-| `send_telegram_document` | `bot_id`, `user_id`; una fuente: `file_path`, `content` + `filename` o `content_base64` + `filename`; `caption` (opcional, texto plano, hasta 1024 caracteres) | Envía un archivo (PDF, JPEG, PNG o XHTML) a **un** usuario. |
+| `send_telegram_document` | `bot_id`, `user_id`; una fuente: `file_path`, `content` + `filename` o `content_base64` + `filename`; `caption` (opcional, HTML de Telegram, hasta 1024 caracteres) | Envía un archivo (PDF, JPEG, PNG o XHTML) a **un** usuario. |
+| `send_telegram_document_to_bot_users` | `bot_id`, `confirm` (debe ser `true`), la misma fuente y `caption` | **Envío masivo** de un documento a todos los usuarios del bot. |
+| `send_telegram_photo` | `bot_id`, `user_id`, la misma fuente y `caption` | Envía una foto (JPEG, PNG o GIF) a **un** usuario; Telegram la muestra comprimida. |
+| `send_telegram_photo_to_bot_users` | `bot_id`, `confirm` (debe ser `true`), la misma fuente y `caption` | **Envío masivo** de una foto a todos los usuarios del bot. |
+| `delete_telegram_messages` | `group_id` (UUID del envío), `confirm` (debe ser `true`) | **Borra** en Telegram todos los mensajes de un envío y sus registros. No se puede deshacer. |
 | `get_telegram_messages` | `limit` (1–50, por defecto 10), `group_id`, `user_id`, `bot_id` (todos opcionales) | Consulta los mensajes registrados, los más recientes primero. Solo lectura. |
 | `list_telegram_users` | `user_id` (opcional) | Lista los usuarios registrados, o uno con los bots a los que tiene acceso. Solo lectura. |
 | `list_telegram_bots` | `bot_id` (opcional) | Lista los bots registrados con sus usuarios, o uno solo. Solo lectura. |
 
-**Quién elige el destinatario:** el asistente. Si no conoce los IDs, los consulta con `list_telegram_bots` y `list_telegram_users` y debe confirmar con la persona a quién se envía; nunca debe inventarlos. El envío masivo exige además `confirm=true`, que solo debe pasarse tras la confirmación de la persona.
+**Quién elige el destinatario:** el asistente. Si no conoce los IDs, los consulta con `list_telegram_bots` y `list_telegram_users` y debe confirmar con la persona a quién se envía; nunca debe inventarlos.
 
-**Qué no hace:** editar o eliminar mensajes (el servicio tiene deshabilitados los endpoints `DELETE`), ni administrar bots y usuarios (crearlos, dar o quitar accesos).
+**Acciones de alto impacto (`confirm=true`):** los envíos masivos y el borrado exigen el parámetro `confirm`, que el asistente solo debe pasar después de contarle a la persona qué se enviará o se borrará, y a quiénes, y de recibir su confirmación.
 
-Las tools de envío devuelven la confirmación y el detalle que responde el servicio (por ejemplo, el ID del mensaje). Las consultas devuelven JSON indentado. Si no hay resultados (el servicio responde 404), devuelven un texto como `No hay mensajes registrados.`, que no es un error. Los errores HTTP y de red se devuelven como error de la tool, con el detalle que dé el servicio.
+**Borrado:** `delete_telegram_messages` borra por **grupo de envío** (`groupId`): un mensaje individual es un grupo de un mensaje, y un envío masivo es un grupo con un mensaje por usuario. No se puede borrar un mensaje suelto de un envío masivo. Telegram solo permite borrar mensajes enviados hace **menos de 48 horas**; si falla el borrado de alguno, la operación se detiene: los ya borrados no se recuperan y los registros se conservan.
+
+**Envío masivo de archivos:** si falla el envío a algún usuario, la operación se detiene. Quienes ya lo recibieron en Telegram **no quedan registrados** en el servicio, así que no aparecerán en `get_telegram_messages`.
+
+**Qué no hace:** editar mensajes ni administrar bots y usuarios (crearlos, eliminarlos, dar o quitar accesos); aunque el servicio tenga endpoints para eso, este conector no los expone.
+
+Las tools de envío devuelven la confirmación y el detalle que responde el servicio (por ejemplo, el ID del mensaje y el `groupId`). Las consultas devuelven JSON indentado. Si no hay resultados (el servicio responde 404), devuelven un texto como `No hay mensajes registrados.`, que no es un error. Los errores HTTP y de red se devuelven como error de la tool, con el detalle que dé el servicio.
 
 **Seguridad de las respuestas:** el conector **elimina cualquier campo `apikey`** (o `apiToken`), a cualquier profundidad, de lo que devuelve al asistente, para que ninguna clave de bot llegue a la conversación.
 
@@ -101,6 +111,10 @@ Las tools de envío devuelven la confirmación y el detalle que responde el serv
 | `send_telegram_message` | `POST /api/telegram/sendTextMessage?user_id=<id>` con JSON `{"botId": ..., "text": "..."}` |
 | `send_telegram_message_to_bot_users` | `POST /api/telegram/sendTextMessage/group` con JSON `{"botId": ..., "text": "..."}` |
 | `send_telegram_document` | `POST /api/telegram/sendDocumentMessage?botId=..&userId=..&fileName=..&caption=..` con el archivo como cuerpo binario (no multipart) |
+| `send_telegram_document_to_bot_users` | `POST /api/telegram/sendDocumentMessage/group?botId=..&fileName=..&caption=..` con el archivo como cuerpo binario |
+| `send_telegram_photo` | `POST /api/telegram/sendPhotoMessage?botId=..&userId=..&fileName=..&caption=..` con la imagen como cuerpo binario |
+| `send_telegram_photo_to_bot_users` | `POST /api/telegram/sendPhotoMessage/group?botId=..&fileName=..&caption=..` con la imagen como cuerpo binario |
+| `delete_telegram_messages` | `DELETE /api/telegram/delete?group_id=..` |
 | `get_telegram_messages` | `GET /api/message/all`, o `GET /api/message/group?groupId=..` con `group_id` |
 | `list_telegram_users` | `GET /api/user/all`, o `GET /api/user?id=..` con `user_id` |
 | `list_telegram_bots` | `GET /api/bot/all`, o `GET /api/bot?id=..` con `bot_id` |
@@ -120,7 +134,7 @@ src/
   server.ts                Crea el servidor MCP: metadatos, instrucciones y registro de las tools
   files/
     attachment.ts          Lee un archivo local o contenido directo: valida ruta, tipo, tamaño y contenido
-    document-types.ts      Tipos permitidos (extensión, tipo MIME y comprobación de contenido)
+    document-types.ts      Tipos permitidos para documentos y para fotos (extensión, MIME y comprobación de contenido)
   webhook/
     client.ts              Cliente HTTP: fetch, header X-API-TOKEN, servidor alternativo opcional
     response.ts            Interpreta las respuestas: mensaje o detalle del error, y oculta las claves
@@ -128,11 +142,12 @@ src/
   tools/
     context.ts             Lo que reciben las tools: endpoints + execute()
     respond.ts             Convierte el resultado HTTP en la respuesta que ve el modelo
-    schemas.ts             Parámetros y textos compartidos (IDs, formato HTML, destinatario)
+    schemas.ts             Parámetros y textos compartidos (IDs, formato HTML, destinatario, pie)
     index.ts               Registra todas las tools
     send-telegram-message.ts
     send-telegram-message-to-bot-users.ts
-    send-telegram-document.ts
+    send-files.ts          Las 4 tools de archivos (documento o foto, a un usuario o a todos): una sola implementación
+    delete-telegram-messages.ts
     get-telegram-messages.ts
     list-telegram-users.ts
     list-telegram-bots.ts
@@ -140,7 +155,7 @@ src/
 
 Flujo de una llamada: la tool llama a `execute()` → el cliente hace la petición (con auth y, si está configurado, reintento) y devuelve un resultado sin interpretar → `respond.ts` lo convierte en texto para el modelo.
 
-**Para añadir una tool:** crea `src/tools/<nombre>.ts` con una función `register...(server, context)` que use `context.execute()`, y regístrala en `src/tools/index.ts`. Si usa un endpoint nuevo, añádelo a `endpoints` en `config.ts`. El bloqueo por EULA y el aviso legal se aplican solos a toda tool registrada ahí.
+**Para añadir una tool:** crea `src/tools/<nombre>.ts` con una función `register...(server, context)` que use `context.execute()`, y regístrala en `src/tools/index.ts`. Si usa un endpoint nuevo, añádelo a `endpoints` en `config.ts`. Para otra variante de envío de archivos, basta con una entrada más en `SPECS` de `send-files.ts`. El bloqueo por EULA y el aviso legal se aplican solos a toda tool registrada ahí.
 
 ## Instalación
 
@@ -219,7 +234,7 @@ Solo si defines `KIKES_API_FALLBACK_HOST`. Es interno: Claude solo ve el resulta
 | Fallo de conexión (DNS, conexión rechazada, etc.) | Sí |
 | Túnel de ngrok caído (HTTP 404 con cabecera `Ngrok-Error-Code`, p. ej. `ERR_NGROK_3200`) | Sí |
 | Timeout (10 s) en una consulta (`GET`) | Sí |
-| Timeout (10 s) al enviar (`POST`) | **No**: la petición pudo procesarse y reintentar duplicaría el mensaje. La tool avisa de que se verifique antes de reintentar. |
+| Timeout al enviar (`POST`) o borrar (`DELETE`) | **No**: la petición pudo procesarse y reintentar duplicaría el mensaje o repetiría el borrado. La tool avisa de que se verifique antes de reintentar. |
 | Error HTTP normal (400, 500, etc.) | No: el servidor sí recibió la petición |
 
 Aunque no haya servidor alternativo, si el túnel de ngrok está caído el error lo indica con claridad en lugar de volcar la página HTML de ngrok.
@@ -254,36 +269,40 @@ Las peticiones llevan el header `X-API-TOKEN: <valor de KIKES_AUTH>`, que es el 
 - No se siguen redirecciones HTTP, para que la clave no pueda reenviarse a otro host.
 - La clave queda en texto plano en el archivo de configuración de Claude. El paquete no la incluye.
 
-## Envío de documentos: tipos permitidos y seguridad
+## Envío de archivos: fuentes, tipos permitidos y seguridad
 
-### De dónde sale el documento
+### De dónde sale el archivo
 
-El servidor corre en tu equipo, así que solo puede leer archivos de tu equipo. Lo que Claude crea en la conversación, o en su entorno aislado, no tiene una ruta en tu equipo. Por eso la tool admite **tres fuentes** (siempre exactamente una por llamada):
+El servidor corre en tu equipo, así que solo puede leer archivos de tu equipo. Lo que Claude crea en la conversación, o en su entorno aislado, no tiene una ruta en tu equipo. Por eso las tools de archivos admiten **tres fuentes** (siempre exactamente una por llamada):
 
 | Fuente | Cuándo usarla | Límite |
 |---|---|---|
 | `file_path` | Un archivo que ya está en tu equipo (se indica su ruta absoluta). | 50 MB |
-| `content` + `filename` | Una página **XHTML** (texto) que Claude redacta en la conversación. No hace falta guardarla antes. | 5 MB |
-| `content_base64` + `filename` | Un binario **pequeño** (PDF, JPEG o PNG) cuyos bytes ya estén en base64. Solo es práctico para unos pocos cientos de KB, porque todo el contenido viaja por la conversación. | 5 MB |
+| `content` + `filename` | Una página **XHTML** (texto) que Claude redacta en la conversación; solo para documentos. No hace falta guardarla antes. | 5 MB |
+| `content_base64` + `filename` | Un binario **pequeño** (PDF, JPEG, PNG o GIF) cuyos bytes ya estén en base64. Solo es práctico para unos pocos cientos de KB, porque todo el contenido viaja por la conversación. | 5 MB |
 
 Un archivo **binario y grande** que solo exista en el entorno de Claude no se puede enviar directamente: descárgalo a tu equipo y pasa su ruta (`file_path`).
 
 ### Tipos permitidos
 
-`send_telegram_document` sube un archivo al servicio, así que es la tool con más riesgo de fuga de información. Solo acepta los tipos que admite el servicio, según una lista de permitidos (todo lo demás se rechaza), sea cual sea la fuente:
+Las tools de archivos suben un archivo al servicio, así que son las de más riesgo de fuga de información. Solo aceptan los tipos que admite el servicio, según una lista de permitidos (todo lo demás se rechaza), sea cual sea la fuente:
 
-| Tipo | Extensiones |
-|---|---|
-| PDF | `.pdf` |
-| Imágenes | `.jpg`, `.jpeg`, `.png` |
-| XHTML | `.xhtml`, `.xht` |
+| Tools | Tipos | Extensiones |
+|---|---|---|
+| `send_telegram_document` y `_to_bot_users` | PDF | `.pdf` |
+| | Imágenes | `.jpg`, `.jpeg`, `.png` |
+| | XHTML | `.xhtml`, `.xht` |
+| `send_telegram_photo` y `_to_bot_users` | Imágenes | `.jpg`, `.jpeg`, `.png`, `.gif` |
 
-Quedan fuera, entre otros: Word, Excel, PowerPoint, Markdown, texto, CSV, HTML, SVG, ejecutables y scripts (`.exe`, `.msi`, `.bat`, `.ps1`, `.sh`, `.command`, `.jar`…), archivos comprimidos (`.zip`, `.rar`, `.7z`, `.gz`…), archivos sin extensión (`.env`, claves) y `.json`. Para permitir otro tipo (cuando el servicio lo admita), añádelo a `src/files/document-types.ts`.
+Una **foto** la muestra Telegram comprimida; para enviar la imagen original sin comprimir, usa un **documento**.
+
+Quedan fuera, entre otros: Word, Excel, PowerPoint, Markdown, texto, CSV, HTML, SVG, WebP, ejecutables y scripts (`.exe`, `.msi`, `.bat`, `.ps1`, `.sh`, `.command`, `.jar`…), archivos comprimidos (`.zip`, `.rar`, `.7z`, `.gz`…), archivos sin extensión (`.env`, claves) y `.json`. Para permitir otro tipo (cuando el servicio lo admita), añádelo en `src/files/document-types.ts`.
 
 - **El contenido debe corresponder a la extensión.** Se comprueban las firmas del archivo: un `.exe` renombrado a `.pdf`, un PNG con extensión `.jpg` o un `.zip` renombrado a `.xhtml` se rechazan.
 - La tool exige una ruta absoluta (con `file_path`), que el archivo exista, no esté vacío y pese 50 MB o menos (el máximo de Telegram para bots). Los enlaces simbólicos se resuelven y se valida el archivo real.
 - **El contenido directo cumple las mismas reglas:** tipo permitido, contenido acorde a la extensión, no vacío y como máximo 5 MB. El nombre (`filename`) se limpia: se descartan las carpetas (`../../x.pdf` pasa a `x.pdf`) y los caracteres no válidos en nombres de archivo.
-- **Límite de esta protección:** un `.pdf` puede contener información sensible (contraseñas, contratos). La lista de tipos no lo detecta. La descripción de la tool le indica al modelo que solo envíe lo que el usuario señale; es una instrucción, no una garantía.
+- **Pie (`caption`):** el servicio lo envía con `parse_mode` HTML. Admite `<b>`, `<i>`, `<u>`, `<s>`, `<code>`, `<pre>` y `<a href>`; los caracteres `<`, `>` y `&` sueltos deben escaparse como `&lt;`, `&gt;` y `&amp;`, o Telegram rechazará el envío.
+- **Límite de esta protección:** un `.pdf` o una imagen pueden contener información sensible (contraseñas, contratos). La lista de tipos no lo detecta. La descripción de las tools le indica al modelo que solo envíe lo que el usuario señale; es una instrucción, no una garantía.
 - Subir un archivo tiene un timeout de 60 s (el resto de peticiones, 10 s). Como en los demás envíos, un timeout no se reintenta con el servidor alternativo, porque el archivo pudo haberse enviado ya.
 
 ## Notas
